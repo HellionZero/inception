@@ -1,0 +1,35 @@
+FROM alpine:3.23
+
+RUN apk add --no-cache \
+    php84 \
+    php84-fpm \
+    php84-mysqli \
+    php84-pdo \
+    php84-pdo_mysql \
+    php84-gd \
+    php84-curl \
+    php84-mbstring \
+    php84-xml \
+    php84-zip \
+    php84-opcache \
+    php84-session \
+    php84-intl \
+    php84-fileinfo \
+    php84-phar \
+    wget \
+    mariadb-client
+
+ADD https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar /usr/local/bin/wp
+RUN chmod +x /usr/local/bin/wp
+
+RUN echo "memory_limit = 256M" > /etc/php84/conf.d/memory.ini
+
+RUN mkdir -p /var/www/html
+
+COPY conf/www.conf /etc/php84/php-fpm.d/www.conf
+COPY tools/init_wp.sh /init_wp.sh
+RUN chmod +x /init_wp.sh
+
+EXPOSE 9000
+
+ENTRYPOINT ["/init_wp.sh"]

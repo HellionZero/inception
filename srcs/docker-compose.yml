@@ -1,0 +1,104 @@
+networks:
+    inception:
+      name: inception
+      driver: bridge
+
+volumes:
+  wordpress_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_PATH}/wordpress
+
+  mariadb_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_PATH}/mariadb
+
+secrets:
+    mariadb_root_password:
+        file: ../secrets/mariadb_root_password.txt
+    mariadb_user_password:
+        file: ../secrets/mariadb_user_password.txt
+    wp_admin_user:
+        file: ../secrets/wp_admin_user.txt
+    wp_admin_pass:
+        file: ../secrets/wp_admin_pass.txt
+    wp_editor_user:
+        file: ../secrets/wp_editor_user.txt
+    wp_editor_pass:
+        file: ../secrets/wp_editor_pass.txt
+
+services:
+    mariadb:
+        build: 
+          context: ./requirements/mariadb
+          dockerfile: Dockerfile
+        container_name: mariadb
+        restart: unless-stopped
+        volumes:
+            - mariadb_data:/var/lib/mysql
+        networks:
+            - inception
+        env_file:
+            - ./.env
+        secrets:
+            - mariadb_root_password
+            - mariadb_user_password
+        healthcheck:
+            test: ["CMD-SHELL", "mariadb-admin ping -h localhost -u root -p$$(cat /run/secrets/mariadb_root_password)"]
+            interval: 10s
+            timeout: 5s
+            retries: 3
+            start_period: 15s
+
+    wordpress:
+        build: 
+          context: ./requirements/wordpress
+          dockerfile: Dockerfile
+        container_name: wordpress
+        restart: unless-stopped
+        volumes:
+            - wordpress_data:/var/www/html
+        networks:
+            - inception
+        env_file:
+            - ./.env
+        secrets:
+            - mariadb_root_password
+            - mariadb_user_password
+            - wp_admin_user
+            - wp_admin_pass
+            - wp_editor_user
+            - wp_editor_pass
+        depends_on:
+            mariadb:
+                condition: service_healthy
+        healthcheck:
+            test: ["CMD-SHELL",
+                   "php-fpm84 -t >/dev/null 2>&1 || exit 1"]
+            interval: 10s
+            timeout: 5s
+            retries: 3
+            start_period: 15s
+
+    nginx:
+        build:
+            context: ./requirements/nginx
+            dockerfile: Dockerfile
+        container_name: nginx
+        restart: unless-stopped
+        ports:
+            - 443:443
+        env_file:
+            - ./.env
+        volumes:
+            - wordpress_data:/var/www/html
+        networks:
+            - inception
+        depends_on:
+            wordpress:
+                condition: service_healthy

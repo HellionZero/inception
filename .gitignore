@@ -1,0 +1,26 @@
+# .gitignore
+
+/secrets/*
+secrets/*
+
+*.pem
+*.key
+*.crt
+# specific sensitive data files
+
+.env
+srcs/.env
+srcs/.env_backup
+
+# docker volumes and files
+/data/*
+
+# IDE
+.vscode/
+.idea/
+
+# Temporary files
+*.log
+*.tmp
+*~
+.*.swp
